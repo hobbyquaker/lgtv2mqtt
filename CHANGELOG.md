@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.8
+
+- **Home Assistant logged "Invalid option" for the Launch app select** whenever the TV showed its
+  home screen. The select's state template passed an app id it could not map to a title straight
+  through, and the launcher (`com.webos.app.home`) is not in the app list. An id without an option
+  now renders as `None`, so the select shows no app instead of an error. The Input and Sound output
+  selects got the same guard: a state outside their options resets them to unknown.
+
 ## 3.0.7
 
 - **The Mute and Screen switches stayed unknown in Home Assistant**

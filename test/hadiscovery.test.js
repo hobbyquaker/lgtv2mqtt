@@ -11,6 +11,24 @@ function discovery(values = {}, extra = {}) {
     return buildDiscovery({name: 'lgtv', get: (item) => values[item], pkg, ...extra});
 }
 
+/**
+ * What Home Assistant's Jinja makes of a select's state template — for exactly the two shapes
+ * `selectValueTemplate` writes (a map lookup or an options test), anything else fails the test.
+ */
+function renderSelect(template, payload) {
+    const shape =
+        /^\{% set v = (value_json\.val|value) %\}\{\{ (?:(\{.*\})\.get\(v, 'None'\)|v if v in (\[.*\]) else 'None') \}\}$/.exec(
+            template,
+        );
+    assert.ok(shape, `unexpected select template: ${template}`);
+    const v = shape[1] === 'value' ? payload : JSON.parse(payload).val;
+    if (shape[2]) {
+        const map = JSON.parse(shape[2]);
+        return Object.hasOwn(map, v) ? map[v] : 'None';
+    }
+    return JSON.parse(shape[3]).includes(v) ? v : 'None';
+}
+
 describe('buildDiscovery', () => {
     test('topic and device / origin info', () => {
         const {topic, payload} = discovery({model: 'OLED65C17LB', firmware: '03.53.45', mac: 'AA:BB:CC:DD:EE:FF'});
@@ -104,6 +122,34 @@ describe('buildDiscovery', () => {
         assert.equal(c.app.p, 'sensor');
         assert.equal(c.play_state.stat_t, 'lgtv/status/play_state');
         assert.equal(c.model.ent_cat, 'diagnostic');
+    });
+
+    test('the app select maps an app id to its title and an unknown id to None', () => {
+        const values = {
+            input_list: [{id: 'HDMI_1', label: 'HDMI 1', appId: 'com.webos.app.hdmi1'}],
+            app_list: [{id: 'netflix', title: 'Netflix'}],
+        };
+        for (const jsonPayloads of [true, false]) {
+            const select = discovery(values, {jsonPayloads}).payload.cmps.app_select;
+            const state = (id) => renderSelect(select.val_tpl, jsonPayloads ? JSON.stringify({val: id}) : id);
+            assert.equal(state('netflix'), 'Netflix');
+            assert.equal(state('com.webos.app.hdmi1'), 'HDMI 1');
+            // the home screen is no app of the list: Home Assistant logged "Invalid option" for it
+            assert.equal(state('com.webos.app.home'), 'None');
+            assert.equal(state('com.example.unknown'), 'None');
+            for (const option of select.options) {
+                assert.ok(['Netflix', 'HDMI 1'].includes(option));
+            }
+        }
+    });
+
+    test('input and sound output selects turn a state outside their options into None', () => {
+        const {cmps} = discovery({input_list: [{id: 'HDMI_1'}, {id: 'HDMI_2'}]}).payload;
+        assert.equal(renderSelect(cmps.input.val_tpl, JSON.stringify({val: 'HDMI_2'})), 'HDMI_2');
+        assert.equal(renderSelect(cmps.input.val_tpl, JSON.stringify({val: 'HDMI_4'})), 'None');
+        assert.equal(renderSelect(cmps.sound_output.val_tpl, JSON.stringify({val: 'external_arc'})), 'external_arc');
+        assert.equal(renderSelect(cmps.sound_output.val_tpl, JSON.stringify({val: 'something_new'})), 'None');
+        assert.equal(renderSelect(cmps.sound_output.val_tpl, JSON.stringify({val: null})), 'None');
     });
 
     test('json payloads use value templates', () => {
