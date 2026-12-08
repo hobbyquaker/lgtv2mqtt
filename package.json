@@ -1,6 +1,6 @@
 {
   "name": "lgtv2mqtt",
-  "version": "3.0.7",
+  "version": "3.0.8",
   "description": "Interface between LG webOS Smart TVs and MQTT",
   "type": "module",
   "main": "index.js",
