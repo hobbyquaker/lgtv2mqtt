@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.0.9
+
+- **The app list was missing on TVs that refuse the signed pairing manifest** (webOS 26, and an older
+  model that rejects the certificate): `listLaunchPoints` answered `401 insufficient permissions`, so
+  `status/app_list` was never published. lgtv2 2.1.2 requests the permission. An existing client key
+  worked without pairing again on the TV it was tested on
+  ([lgtv2#54](https://github.com/hobbyquaker/lgtv2/pull/54), found, fixed and tested by @jeregon1 —
+  thank you!).
+- Updated `ws` and `ip-address` in the lockfile, which had `npm audit` findings (Docker image).
+
 ## 3.0.8
 
 - **Home Assistant logged "Invalid option" for the Launch app select** whenever the TV showed its
